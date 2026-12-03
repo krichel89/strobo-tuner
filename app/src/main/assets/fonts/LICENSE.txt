@@ -1,0 +1,4 @@
+c059_bold.otf: C059 Bold, Copyright 2014 by (URW)++ Design & Development.
+Part of the URW base35 fonts, https://github.com/ArtifexSoftware/urw-base35-fonts
+(AGPL-3.0 with font exception; see the LICENSE file there).
+Converted from WOFF2 to OTF, taken from krichel89/Kaffeeuhr.

@@ -48,7 +48,7 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         fill(BRASS)
         canvas.drawPath(frame, paint)
         halfDisc(face, px, base, outer * 0.97f, base - outer * 0.03f)
-        fill(CREAM)
+        fill(FACE)
         canvas.drawPath(face, paint)
 
         // In-tune zone (±1 cent) and the scale arc
@@ -66,7 +66,8 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         }
 
         fill(INK)
-        paint.typeface = Retro.FONT
+        paint.typeface = Retro.font
+        paint.fontFeatureSettings = "lnum"
         paint.textAlign = Paint.Align.CENTER
         paint.textSize = r * 0.085f
         for (cent in -50..50 step 10) {
@@ -178,7 +179,7 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         const val DAMPING = 13.0
         const val BASE_HALF_WIDTH = 0.038f
         const val TIP_HALF_WIDTH = 0.005f
-        val CREAM = Retro.CREAM
+        val FACE = Retro.FACE
         val INK = Retro.INK
         val BRASS = Retro.BRASS
         val RED = Color.rgb(190, 30, 20)

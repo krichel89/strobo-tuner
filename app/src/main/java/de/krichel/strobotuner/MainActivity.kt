@@ -23,6 +23,9 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+private val MUTED = Color.rgb(95, 95, 95)
+private val IN_TUNE = Color.rgb(20, 115, 50)
+
 class MainActivity : Activity(), Choreographer.FrameCallback {
     private lateinit var capture: Capture
     private val tone = TonePlayer()
@@ -46,6 +49,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         capture = Capture(applicationContext)
+        Retro.load(this)
 
         val saved = prefs.getString("temperament", null)
         settings = Settings(
@@ -56,7 +60,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(Retro.BACKGROUND)
         }
         root.setOnApplyWindowInsetsListener { view, insets -> applyInsets(view, insets) }
 
@@ -77,7 +81,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         root.addView(row(button("◀") { step(-1) }, autoButton, button("▶") { step(1) }))
 
         a4Label = engraved(18f)
-        val lower = button("A −") { changeA4(-10) }
+        val lower = button("A –") { changeA4(-10) }
         val raise = button("A +") { changeA4(10) }
         lower.setOnLongClickListener { changeA4(-1); true }
         raise.setOnLongClickListener { changeA4(1); true }
@@ -91,7 +95,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val version = packageManager.getPackageInfo(packageName, 0).versionName
         root.addView(label(12f).apply {
             text = "Version $version"
-            setTextColor(Color.GRAY)
+            setTextColor(MUTED)
         })
 
         setContentView(root)
@@ -142,11 +146,11 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val value = reading?.cents ?: Double.NaN
         if (toneOn || value.isNaN() || reading?.midi != midi) {
             deviation.text = "– Cent"
-            deviation.setTextColor(Color.GRAY)
+            deviation.setTextColor(MUTED)
         } else {
             val rounded = (value * 10).roundToInt() / 10.0
             deviation.text = String.format(Locale.GERMANY, "%+.1f Cent", rounded)
-            deviation.setTextColor(if (abs(rounded) <= 1.0) Color.GREEN else Retro.CREAM)
+            deviation.setTextColor(if (abs(rounded) <= 1.0) IN_TUNE else Retro.INK)
         }
     }
 
@@ -208,7 +212,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private fun temperamentSpinner() = Spinner(this).apply {
         adapter = Retro.Choices(this@MainActivity, Temperaments.all.map { it.label })
         background = Retro.key(this@MainActivity)
-        setPopupBackgroundDrawable(ColorDrawable(Retro.CREAM))
+        setPopupBackgroundDrawable(ColorDrawable(Retro.KEY))
         gravity = Gravity.CENTER
         setPadding(0, 0, 0, 0)
         minimumHeight = keyHeight()
@@ -224,15 +228,11 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
 
     private fun label(size: Float) = TextView(this).apply {
         textSize = size
-        gravity = Gravity.CENTER
-        setTextColor(Color.WHITE)
+        Retro.letter(this, Retro.INK)
     }
 
     /** Readout in the instrument's lettering. */
-    private fun engraved(size: Float) = label(size).apply {
-        typeface = Retro.FONT
-        setTextColor(Retro.CREAM)
-    }
+    private fun engraved(size: Float) = label(size).apply { Retro.letter(this, Retro.INK) }
 
     private fun button(title: String, action: () -> Unit) = Button(this).apply {
         text = title

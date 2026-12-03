@@ -8,6 +8,10 @@ Chromatisches Stimmgerät mit Retro-Zeiger für Android (ab 8.0), Kotlin ohne Zu
   `Tunika-debug` laden.
 - Lokal: Ordner in Android Studio öffnen, oder `./gradlew assembleDebug`.
 
+## Schrift
+
+C059 Bold von (URW)++, Lizenz siehe `app/src/main/assets/fonts/LICENSE.txt`.
+
 ## Versionen und Signatur
 
 Die Version (`1.0.<Build-Nummer>`) zählt in GitHub Actions automatisch hoch und
