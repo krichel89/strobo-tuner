@@ -88,6 +88,12 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         toneButton = button("Referenzton ein") { setTone(!toneOn) }
         root.addView(toneButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
+        val version = packageManager.getPackageInfo(packageName, 0).versionName
+        root.addView(label(12f).apply {
+            text = "Version $version"
+            setTextColor(Color.GRAY)
+        })
+
         setContentView(root)
         update(settings)
     }

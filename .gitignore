@@ -5,4 +5,5 @@ local.properties
 *.iml
 *.apk
 *.keystore
+!app/debug.keystore
 *.jks
