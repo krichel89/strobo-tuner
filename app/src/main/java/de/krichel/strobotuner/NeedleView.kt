@@ -39,7 +39,7 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        outer = min(w * 0.49f, h * 0.96f)
+        outer = min(w * 0.498f, h * 0.98f)
         base = h / 2f + outer / 2f
         halfDisc(frame, w / 2f, base, outer, base)
         halfDisc(face, w / 2f, base, outer * 0.965f, base - outer * 0.03f)
@@ -57,17 +57,16 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         move(if (live) value.coerceIn(-STOP, STOP) else -STOP)
 
         val px = width / 2f
-        val r = outer * 0.92f
+        val r = outer * 0.935f
         val py = base - outer * 0.05f
 
-        // The dial lies below the surface of the case: no rim, only depth.
+        // Flat dial below the surface of the case: only the cut edge shows depth.
         fill(Color.WHITE)
         paint.shader = wall
         canvas.drawPath(frame, paint)
         paint.shader = null
         fill(FACE)
         canvas.drawPath(face, paint)
-        drawInnerShadow(canvas)
 
         // In-tune zone (±1 cent) and the scale arc
         stroke(GREEN, r * 0.10f)
@@ -140,18 +139,6 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         }
     }
 
-    /** Soft shadow that the upper edge of the recess casts onto the dial. */
-    private fun drawInnerShadow(canvas: Canvas) {
-        canvas.save()
-        canvas.clipPath(face)
-        canvas.translate(0f, outer * 0.018f)
-        for (step in 1..SHADOW_STEPS) {
-            stroke(Color.argb(13, 0, 0, 0), outer * 0.014f * step)
-            canvas.drawPath(face, paint)
-        }
-        canvas.restore()
-    }
-
     /** Upper half of a circle around ([px], [cy]), cut off below [bottom]. */
     private fun halfDisc(path: Path, px: Float, cy: Float, radius: Float, bottom: Float) {
         path.rewind()
@@ -204,7 +191,6 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
 
     private companion object {
         const val SPAN = 170f
-        const val SHADOW_STEPS = 8
         val WALL_DARK = Color.rgb(105, 105, 105)
         val WALL_MIDDLE = Color.rgb(165, 165, 165)
         const val STOP = 50.0

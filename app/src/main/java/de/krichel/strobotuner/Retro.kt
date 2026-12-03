@@ -79,7 +79,13 @@ object Retro {
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
             styled(super.getView(position, convertView, parent)).apply {
-                text = "${getItem(position)}  ▾"
+                // Half-width key: smaller lettering, two lines if needed.
+                text = "${getItem(position)} ▾"
+                textSize = 16f
+                isSingleLine = false
+                maxLines = 2
+                val side = (10 * resources.displayMetrics.density).toInt()
+                setPadding(side, 0, side, 0)
             }
 
         override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View =

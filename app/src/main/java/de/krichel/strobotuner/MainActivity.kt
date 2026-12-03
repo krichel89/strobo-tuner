@@ -70,9 +70,14 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         root.addView(note)
         root.addView(deviation)
         root.addView(info)
+        // The dial may reach further to the sides than the keys.
+        root.clipToPadding = false
         root.addView(
             NeedleView(this) { needleValue() },
-            LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)
+            LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply {
+                val reach = (8 * resources.displayMetrics.density).roundToInt()
+                setMargins(-reach, 0, -reach, 0)
+            }
         )
 
         autoButton = button("Auto") {
@@ -87,10 +92,9 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         raise.setOnLongClickListener { changeA4(1); true }
         root.addView(row(lower, a4Label, raise))
 
-        root.addView(temperamentSpinner(), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
         toneButton = button("Referenzton ein") { setTone(!toneOn) }
-        root.addView(toneButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        toneButton.textSize = 16f
+        root.addView(row(temperamentSpinner(), toneButton))
 
         val version = packageManager.getPackageInfo(packageName, 0).versionName
         root.addView(label(12f).apply {
@@ -214,6 +218,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         background = Retro.key(this@MainActivity)
         setPopupBackgroundDrawable(ColorDrawable(Retro.KEY))
         gravity = Gravity.CENTER
+        // The list is wider than the key, so long names stay readable.
+        dropDownWidth = (260 * resources.displayMetrics.density).roundToInt()
         setPadding(0, 0, 0, 0)
         minimumHeight = keyHeight()
         setSelection(Temperaments.all.indexOf(settings.temperament))
