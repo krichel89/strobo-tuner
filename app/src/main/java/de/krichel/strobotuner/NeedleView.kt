@@ -19,6 +19,9 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val box = RectF()
     private val needle = Path()
+    private val frame = Path()
+    private val face = Path()
+    private val cut = Path()
 
     // Needle state, in cents; it starts on the left stop.
     private var position = -STOP
@@ -34,17 +37,19 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         val live = !value.isNaN()
         move(if (live) value.coerceIn(-STOP, STOP) else -STOP)
 
-        val r = min(width * 0.48f, height * 0.78f)
+        // Half-round window: [outer] is its radius, [base] its flat lower edge.
+        val outer = min(width * 0.49f, height * 0.96f)
         val px = width / 2f
-        val py = height / 2f + r * 0.46f
+        val base = height / 2f + outer / 2f
+        val r = outer * 0.92f
+        val py = base - outer * 0.05f
 
-        // Brass frame and cream face
-        box.set(px - r * 1.03f, py - r * 1.10f, px + r * 1.03f, py + r * 0.18f)
+        halfDisc(frame, px, base, outer, base)
         fill(BRASS)
-        canvas.drawRoundRect(box, r * 0.08f, r * 0.08f, paint)
-        box.inset(r * 0.025f, r * 0.025f)
+        canvas.drawPath(frame, paint)
+        halfDisc(face, px, base, outer * 0.97f, base - outer * 0.03f)
         fill(CREAM)
-        canvas.drawRoundRect(box, r * 0.06f, r * 0.06f, paint)
+        canvas.drawPath(face, paint)
 
         // In-tune zone (±1 cent) and the scale arc
         stroke(GREEN, r * 0.10f)
@@ -80,7 +85,10 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         canvas.drawText("♭", px - r * 0.45f, py - r * 0.20f, paint)
         canvas.drawText("♯", px + r * 0.45f, py - r * 0.20f, paint)
 
-        // Tapered needle with a soft shadow; paler while there is no signal
+        // Tapered needle with a soft shadow; paler while there is no signal.
+        // Needle and hub stay inside the window.
+        canvas.save()
+        canvas.clipPath(face)
         val shadow = r * 0.018f
         fill(Color.argb(55, 0, 0, 0))
         drawNeedle(canvas, px + shadow, py + shadow, r)
@@ -91,6 +99,7 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         canvas.drawCircle(px, py, r * 0.085f, paint)
         fill(BRASS)
         canvas.drawCircle(px, py, r * 0.03f, paint)
+        canvas.restore()
 
         if (isShown) postInvalidateOnAnimation()
     }
@@ -110,6 +119,15 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
             position = position.coerceIn(-STOP, STOP)
             velocity = 0.0
         }
+    }
+
+    /** Upper half of a circle around ([px], [cy]), cut off below [bottom]. */
+    private fun halfDisc(path: Path, px: Float, cy: Float, radius: Float, bottom: Float) {
+        path.rewind()
+        path.addCircle(px, cy, radius, Path.Direction.CW)
+        cut.rewind()
+        cut.addRect(px - radius, cy - radius, px + radius, bottom, Path.Direction.CW)
+        path.op(cut, Path.Op.INTERSECT)
     }
 
     /** Wide at the pivot, narrow at the tip. */

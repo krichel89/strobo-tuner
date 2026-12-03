@@ -60,9 +60,9 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         }
         root.setOnApplyWindowInsetsListener { view, insets -> applyInsets(view, insets) }
 
-        note = label(64f)
-        deviation = label(24f)
-        info = label(16f)
+        note = engraved(64f)
+        deviation = engraved(24f)
+        info = engraved(16f)
         root.addView(note)
         root.addView(deviation)
         root.addView(info)
@@ -76,10 +76,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         }
         root.addView(row(button("◀") { step(-1) }, autoButton, button("▶") { step(1) }))
 
-        a4Label = label(18f).apply {
-            typeface = Retro.FONT
-            setTextColor(Retro.CREAM)
-        }
+        a4Label = engraved(18f)
         val lower = button("A −") { changeA4(-10) }
         val raise = button("A +") { changeA4(10) }
         lower.setOnLongClickListener { changeA4(-1); true }
@@ -149,7 +146,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         } else {
             val rounded = (value * 10).roundToInt() / 10.0
             deviation.text = String.format(Locale.GERMANY, "%+.1f Cent", rounded)
-            deviation.setTextColor(if (abs(rounded) <= 1.0) Color.GREEN else Color.WHITE)
+            deviation.setTextColor(if (abs(rounded) <= 1.0) Color.GREEN else Retro.CREAM)
         }
     }
 
@@ -229,6 +226,12 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         textSize = size
         gravity = Gravity.CENTER
         setTextColor(Color.WHITE)
+    }
+
+    /** Readout in the instrument's lettering. */
+    private fun engraved(size: Float) = label(size).apply {
+        typeface = Retro.FONT
+        setTextColor(Retro.CREAM)
     }
 
     private fun button(title: String, action: () -> Unit) = Button(this).apply {
