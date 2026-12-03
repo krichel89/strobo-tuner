@@ -226,10 +226,10 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         const val BASE_HALF_WIDTH = 0.038f
         const val TIP_HALF_WIDTH = 0.005f
         /** Dial radius and width of the curve, as parts of the view width. */
-        const val DIAL_WIDTH = 0.458f
-        const val BEND = 0.042f
+        const val DIAL_WIDTH = 0.468f
+        const val BEND = 0.024f
         const val OCCLUSION = 45f
-        const val LIGHT = 80f
+        const val LIGHT = 28f
         val FACE = Retro.FACE
         val INK = Retro.INK
         val BRASS = Retro.BRASS

@@ -13,9 +13,9 @@ import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.TextView
 
-/** Shared look: light grey case, white dial, black keys, Century lettering. */
+/** Shared look: white case and dial, black keys, Century lettering. */
 object Retro {
-    val BACKGROUND = Color.rgb(212, 212, 212)
+    val BACKGROUND = Color.WHITE
     val FACE = Color.WHITE
     val INK = Color.rgb(20, 20, 20)
     val BRASS = Color.rgb(176, 141, 72)
@@ -44,11 +44,11 @@ object Retro {
         fun px(v: Int) = (v * dp).toInt()
         val base = GradientDrawable().apply {
             setColor(KEY_SHADOW)
-            cornerRadius = 10 * dp
+            cornerRadius = 24 * dp
         }
         val colors = if (down) intArrayOf(KEY, KEY) else intArrayOf(KEY_TOP, KEY)
         val face = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors).apply {
-            cornerRadius = 10 * dp
+            cornerRadius = 24 * dp
             setStroke(px(2), KEY_RIM)
         }
         return LayerDrawable(arrayOf<Drawable>(base, face)).apply {

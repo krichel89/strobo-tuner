@@ -52,10 +52,13 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         Retro.load(this)
 
         val saved = prefs.getString("temperament", null)
+        val played = prefs.getString("instrument", null)
         settings = Settings(
             a4 = prefs.getInt("a4_tenths", 4400).coerceIn(3800, 4800) / 10.0,
             temperament = Temperaments.all.firstOrNull { it.label == saved } ?: Temperaments.all[0],
+            instrument = Instruments.all.firstOrNull { it.label == played } ?: Instruments.all[0],
         )
+        currentMidi = settings.instrument.snap(currentMidi)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -93,8 +96,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         root.addView(row(lower, a4Label, raise))
 
         toneButton = button("Referenzton ein") { setTone(!toneOn) }
-        toneButton.textSize = 16f
-        root.addView(row(temperamentSpinner(), toneButton))
+        root.addView(row(instrumentSpinner(), temperamentSpinner()))
+        root.addView(row(toneButton))
 
         val version = packageManager.getPackageInfo(packageName, 0).versionName
         root.addView(label(12f).apply {
@@ -168,20 +171,20 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private fun update(next: Settings) {
         settings = next
         capture.settings = next
-        currentMidi = next.locked ?: currentMidi
+        currentMidi = next.locked ?: next.instrument.snap(currentMidi)
         tone.frequency = next.temperament.frequency(currentMidi, next.a4)
         autoButton.text = if (next.locked == null) "Auto" else "Fest"
         a4Label.text = String.format(Locale.GERMANY, "A4 = %.1f Hz", next.a4)
         prefs.edit()
             .putInt("a4_tenths", (next.a4 * 10).roundToInt())
             .putString("temperament", next.temperament.label)
+            .putString("instrument", next.instrument.label)
             .apply()
         showReading()
     }
 
     private fun step(delta: Int) {
-        val midi = ((settings.locked ?: currentMidi) + delta)
-            .coerceIn(Analyzer.LOWEST, Analyzer.HIGHEST)
+        val midi = settings.instrument.step(settings.locked ?: currentMidi, delta)
         update(settings.copy(locked = midi))
     }
 
@@ -213,8 +216,21 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private fun hasMicrophone() =
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    private fun temperamentSpinner() = Spinner(this).apply {
-        adapter = Retro.Choices(this@MainActivity, Temperaments.all.map { it.label })
+    private fun temperamentSpinner() = chooser(
+        Temperaments.all.map { it.label }, Temperaments.all.indexOf(settings.temperament)
+    ) { update(settings.copy(temperament = Temperaments.all[it])) }
+
+    /** A new instrument returns to automatic detection. */
+    private fun instrumentSpinner() = chooser(
+        Instruments.all.map { it.label }, Instruments.all.indexOf(settings.instrument)
+    ) {
+        val chosen = Instruments.all[it]
+        // The spinner also reports its initial selection.
+        if (chosen != settings.instrument) update(settings.copy(instrument = chosen, locked = null))
+    }
+
+    private fun chooser(items: List<String>, selected: Int, choose: (Int) -> Unit) = Spinner(this).apply {
+        adapter = Retro.Choices(this@MainActivity, items)
         background = Retro.key(this@MainActivity)
         setPopupBackgroundDrawable(ColorDrawable(Retro.KEY))
         gravity = Gravity.CENTER
@@ -222,10 +238,10 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         dropDownWidth = (260 * resources.displayMetrics.density).roundToInt()
         setPadding(0, 0, 0, 0)
         minimumHeight = keyHeight()
-        setSelection(Temperaments.all.indexOf(settings.temperament))
+        setSelection(selected)
         onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                update(settings.copy(temperament = Temperaments.all[position]))
+                choose(position)
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit

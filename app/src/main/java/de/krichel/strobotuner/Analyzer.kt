@@ -10,6 +10,7 @@ val HARMONICS = intArrayOf(1, 2, 4, 8)
 data class Settings(
     val a4: Double = 440.0,
     val temperament: Temperament = Temperaments.all[0],
+    val instrument: Instrument = Instruments.all[0],
     /** Fixed MIDI note, or null for automatic detection. */
     val locked: Int? = null,
 )
@@ -56,7 +57,7 @@ class Analyzer(private val sampleRate: Int) {
             detectedHz = if (audible) detector.detect(pitchInput) else 0.0
             if (detectedHz > 0) follow(settings)
         }
-        settings.locked?.let { midi = it }
+        midi = settings.locked ?: settings.instrument.snap(midi)
 
         val target = settings.temperament.frequency(midi, settings.a4)
         if (target != lastTarget) {
@@ -94,7 +95,7 @@ class Analyzer(private val sampleRate: Int) {
 
     /** Switches the note only after three matching detections in a row. */
     private fun follow(settings: Settings) {
-        val found = settings.temperament.nearest(detectedHz, settings.a4)
+        val found = settings.instrument.nearest(detectedHz, settings.temperament, settings.a4)
         if (found == candidate) candidateCount++ else {
             candidate = found
             candidateCount = 1

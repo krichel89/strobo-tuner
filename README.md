@@ -26,6 +26,7 @@ private Testversionen, nicht zur Verteilung.
 - ◀ ▶ legt die Note fest, *Fest* tippen schaltet zurück auf *Auto*.
 - A −/+ : tippen 1 Hz, lang drücken 0,1 Hz.
 - Historische Stimmungen: Grundlage C, der Kammerton A bleibt exakt.
+- Instrumente: Chromatisch, Gitarre, Bass, Violine, Viola, Cello, Ukulele. Bei Instrumenten zielt die Automatik auf die nächste Leersaite, ◀ ▶ wechseln die Saite.
 - Während des Referenztons ist das Mikrofon aus.
 
 ## Grenzen
