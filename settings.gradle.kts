@@ -4,5 +4,5 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "StroboTuner"
+rootProject.name = "Tunika"
 include(":app")

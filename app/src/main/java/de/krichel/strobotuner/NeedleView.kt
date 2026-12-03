@@ -4,8 +4,8 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.view.View
 import kotlin.math.cos
 import kotlin.math.min
@@ -18,7 +18,7 @@ import kotlin.math.sin
 class NeedleView(context: Context, private val source: () -> Double) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val box = RectF()
-    private val serif = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+    private val needle = Path()
 
     // Needle state, in cents; it starts on the left stop.
     private var position = -STOP
@@ -61,7 +61,7 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         }
 
         fill(INK)
-        paint.typeface = serif
+        paint.typeface = Retro.FONT
         paint.textAlign = Paint.Align.CENTER
         paint.textSize = r * 0.085f
         for (cent in -50..50 step 10) {
@@ -80,12 +80,12 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         canvas.drawText("♭", px - r * 0.45f, py - r * 0.20f, paint)
         canvas.drawText("♯", px + r * 0.45f, py - r * 0.20f, paint)
 
-        // Needle with a soft shadow; paler while there is no signal
-        val shadow = r * 0.015f
-        stroke(Color.argb(50, 0, 0, 0), r * 0.018f)
-        radial(canvas, px + shadow, py + shadow, position, 0f, r * 0.93f)
-        stroke(if (live) RED else IDLE_RED, r * 0.016f)
-        radial(canvas, px, py, position, 0f, r * 0.94f)
+        // Tapered needle with a soft shadow; paler while there is no signal
+        val shadow = r * 0.018f
+        fill(Color.argb(55, 0, 0, 0))
+        drawNeedle(canvas, px + shadow, py + shadow, r)
+        fill(if (live) RED else IDLE_RED)
+        drawNeedle(canvas, px, py, r)
 
         fill(INK)
         canvas.drawCircle(px, py, r * 0.085f, paint)
@@ -110,6 +110,24 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
             position = position.coerceIn(-STOP, STOP)
             velocity = 0.0
         }
+    }
+
+    /** Wide at the pivot, narrow at the tip. */
+    private fun drawNeedle(canvas: Canvas, px: Float, py: Float, r: Float) {
+        val a = Math.toRadians(degrees(position).toDouble())
+        val s = sin(a).toFloat()
+        val c = cos(a).toFloat()
+        val base = r * BASE_HALF_WIDTH
+        val tip = r * TIP_HALF_WIDTH
+        val tx = px + r * 0.95f * s
+        val ty = py - r * 0.95f * c
+        needle.rewind()
+        needle.moveTo(px - base * c, py - base * s)
+        needle.lineTo(tx - tip * c, ty - tip * s)
+        needle.lineTo(tx + tip * c, ty + tip * s)
+        needle.lineTo(px + base * c, py + base * s)
+        needle.close()
+        canvas.drawPath(needle, paint)
     }
 
     private fun degrees(cent: Double) = (cent / 50.0 * (SPAN / 2)).toFloat()
@@ -138,11 +156,13 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
     private companion object {
         const val SPAN = 170f
         const val STOP = 50.0
-        const val STIFFNESS = 220.0
-        const val DAMPING = 22.0
-        val CREAM = Color.rgb(244, 232, 200)
-        val INK = Color.rgb(30, 22, 14)
-        val BRASS = Color.rgb(176, 141, 72)
+        const val STIFFNESS = 70.0
+        const val DAMPING = 13.0
+        const val BASE_HALF_WIDTH = 0.038f
+        const val TIP_HALF_WIDTH = 0.005f
+        val CREAM = Retro.CREAM
+        val INK = Retro.INK
+        val BRASS = Retro.BRASS
         val RED = Color.rgb(190, 30, 20)
         val IDLE_RED = Color.rgb(200, 150, 130)
         val GREEN = Color.rgb(70, 160, 75)

@@ -1,11 +1,11 @@
-# StroboTuner
+# Tunika
 
 Chromatisches Stimmgerät mit Retro-Zeiger für Android (ab 8.0), Kotlin ohne Zusatzbibliotheken.
 
 ## APK bauen
 
 - GitHub: Ordnerinhalt in ein Repository pushen, unter *Actions* das Artefakt
-  `StroboTuner-debug` laden.
+  `Tunika-debug` laden.
 - Lokal: Ordner in Android Studio öffnen, oder `./gradlew assembleDebug`.
 
 ## Versionen und Signatur

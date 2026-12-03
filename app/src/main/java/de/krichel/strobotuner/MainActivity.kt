@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.Choreographer
 import android.view.Gravity
@@ -14,7 +15,6 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.AdapterView
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Spinner
@@ -76,7 +76,10 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         }
         root.addView(row(button("◀") { step(-1) }, autoButton, button("▶") { step(1) }))
 
-        a4Label = label(18f)
+        a4Label = label(18f).apply {
+            typeface = Retro.FONT
+            setTextColor(Retro.CREAM)
+        }
         val lower = button("A −") { changeA4(-10) }
         val raise = button("A +") { changeA4(10) }
         lower.setOnLongClickListener { changeA4(-1); true }
@@ -195,6 +198,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             if (resumed && hasMicrophone()) startCapture()
         }
         toneButton.text = if (on) "Referenzton aus" else "Referenzton ein"
+        toneButton.isSelected = on
     }
 
     private fun startCapture() {
@@ -205,11 +209,12 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     private fun temperamentSpinner() = Spinner(this).apply {
-        adapter = ArrayAdapter(
-            this@MainActivity,
-            android.R.layout.simple_spinner_dropdown_item,
-            Temperaments.all.map { it.label }
-        )
+        adapter = Retro.Choices(this@MainActivity, Temperaments.all.map { it.label })
+        background = Retro.key(this@MainActivity)
+        setPopupBackgroundDrawable(ColorDrawable(Retro.CREAM))
+        gravity = Gravity.CENTER
+        setPadding(0, 0, 0, 0)
+        minimumHeight = keyHeight()
         setSelection(Temperaments.all.indexOf(settings.temperament))
         onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -229,14 +234,17 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private fun button(title: String, action: () -> Unit) = Button(this).apply {
         text = title
         isAllCaps = false
-        setTextColor(Color.WHITE)
-        textSize = 18f
-        // 30 % taller than the 48 dp default
-        val tall = (62 * resources.displayMetrics.density).roundToInt()
-        minHeight = tall
-        minimumHeight = tall
+        Retro.engrave(this)
+        background = Retro.key(this@MainActivity)
+        stateListAnimator = null
+        val side = (12 * resources.displayMetrics.density).toInt()
+        setPadding(side, 0, side, 0)
+        minHeight = keyHeight()
+        minimumHeight = keyHeight()
         setOnClickListener { action() }
     }
+
+    private fun keyHeight() = (62 * resources.displayMetrics.density).roundToInt()
 
     private fun row(vararg views: View) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
