@@ -75,7 +75,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         root.addView(
             NeedleView(this) { needleValue() },
             LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply {
-                val reach = (8 * resources.displayMetrics.density).roundToInt()
+                val reach = (12 * resources.displayMetrics.density).roundToInt()
                 setMargins(-reach, 0, -reach, 0)
             }
         )

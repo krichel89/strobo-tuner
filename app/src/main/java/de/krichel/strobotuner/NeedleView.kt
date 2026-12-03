@@ -1,15 +1,16 @@
 package de.krichel.strobotuner
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Shader
 import android.view.View
 import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -21,12 +22,11 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val box = RectF()
     private val needle = Path()
-    private val frame = Path()
     private val face = Path()
     private val cut = Path()
-    private var wall: Shader? = null
-    // Half-round window: [outer] is its radius, [base] its flat lower edge.
-    private var outer = 0f
+    private var bend: Bitmap? = null
+    // Half-round dial: [radius] and [base], its flat lower edge.
+    private var radius = 0f
     private var base = 0f
 
     // Needle state, in cents; it starts on the left stop.
@@ -39,16 +39,48 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        outer = min(w * 0.498f, h * 0.98f)
-        base = h / 2f + outer / 2f
-        halfDisc(frame, w / 2f, base, outer, base)
-        halfDisc(face, w / 2f, base, outer * 0.965f, base - outer * 0.03f)
-        // Light from above: the wall of the recess is dark on top, bright below.
-        wall = LinearGradient(
-            0f, base - outer, 0f, base,
-            intArrayOf(WALL_DARK, WALL_MIDDLE, Color.WHITE),
-            floatArrayOf(0f, 0.7f, 1f), Shader.TileMode.CLAMP
-        )
+        if (w <= 0 || h <= 0) return
+        // Leave room for the curve above and below the dial.
+        radius = min(w * DIAL_WIDTH, h / (1 + 2 * BEND / DIAL_WIDTH))
+        val depth = radius * BEND / DIAL_WIDTH
+        base = h / 2f + radius / 2f
+        halfDisc(face, w / 2f, base, radius, base)
+        bend = shadeBend(w, h, depth)
+    }
+
+    /**
+     * The case surface curving down to the dial, lit from above: it darkens
+     * where it falls away from the light and brightens where it faces it, and
+     * starts without any edge in the colour of the case.
+     */
+    private fun shadeBend(w: Int, h: Int, depth: Float): Bitmap {
+        val pixels = IntArray(w * h)
+        val surface = Color.red(Retro.BACKGROUND)
+        val cx = w / 2f
+        for (y in 0 until h) {
+            val below = y + 0.5f - base
+            for (x in 0 until w) {
+                val dx = x + 0.5f - cx
+                val centre = hypot(dx, below)
+                val round = centre - radius
+                // Distance outside the dial and the outward direction's y part
+                val outRound = max(round, 0f)
+                val outFlat = max(below, 0f)
+                val distance =
+                    if (round > 0 && below > 0) hypot(round, below) else max(round, below)
+                if (distance >= depth || distance < -2) continue
+                val sum = outRound + outFlat
+                val ny = when {
+                    sum > 0 -> (outRound * (if (centre > 0) below / centre else 0f) + outFlat) / sum
+                    round > below -> below / centre
+                    else -> 1f
+                }
+                val t = 1 - max(distance, 0f) / depth
+                val grey = (surface - t * t * (OCCLUSION - LIGHT * ny)).toInt().coerceIn(0, 255)
+                pixels[y * w + x] = Color.rgb(grey, grey, grey)
+            }
+        }
+        return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -57,14 +89,11 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         move(if (live) value.coerceIn(-STOP, STOP) else -STOP)
 
         val px = width / 2f
-        val r = outer * 0.935f
-        val py = base - outer * 0.05f
+        val r = radius * 0.945f
+        val py = base - radius * 0.045f
 
-        // Flat dial below the surface of the case: only the cut edge shows depth.
-        fill(Color.WHITE)
-        paint.shader = wall
-        canvas.drawPath(frame, paint)
-        paint.shader = null
+        // Flat white dial at the bottom of the curved surface
+        bend?.let { canvas.drawBitmap(it, 0f, 0f, null) }
         fill(FACE)
         canvas.drawPath(face, paint)
 
@@ -191,13 +220,16 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
 
     private companion object {
         const val SPAN = 170f
-        val WALL_DARK = Color.rgb(105, 105, 105)
-        val WALL_MIDDLE = Color.rgb(165, 165, 165)
         const val STOP = 50.0
         const val STIFFNESS = 70.0
         const val DAMPING = 13.0
         const val BASE_HALF_WIDTH = 0.038f
         const val TIP_HALF_WIDTH = 0.005f
+        /** Dial radius and width of the curve, as parts of the view width. */
+        const val DIAL_WIDTH = 0.458f
+        const val BEND = 0.042f
+        const val OCCLUSION = 45f
+        const val LIGHT = 80f
         val FACE = Retro.FACE
         val INK = Retro.INK
         val BRASS = Retro.BRASS
