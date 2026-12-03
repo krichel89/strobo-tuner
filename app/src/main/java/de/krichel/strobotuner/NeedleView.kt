@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.view.View
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
@@ -44,7 +45,11 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         radius = min(w * DIAL_WIDTH, h / (1 + 2 * BEND / DIAL_WIDTH))
         val depth = radius * BEND / DIAL_WIDTH
         base = h / 2f + radius / 2f
+        // The dial is a half ring: a half-round cover of the case hides the pivot.
         halfDisc(face, w / 2f, base, radius, base)
+        cut.rewind()
+        cut.addCircle(w / 2f, base, radius * COVER, Path.Direction.CW)
+        face.op(cut, Path.Op.DIFFERENCE)
         bend = shadeBend(w, h, depth)
     }
 
@@ -57,24 +62,29 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         val pixels = IntArray(w * h)
         val surface = Color.red(Retro.BACKGROUND)
         val cx = w / 2f
+        val inner = radius * COVER
         for (y in 0 until h) {
             val below = y + 0.5f - base
             for (x in 0 until w) {
                 val dx = x + 0.5f - cx
                 val centre = hypot(dx, below)
-                val round = centre - radius
-                // Distance outside the dial and the outward direction's y part
-                val outRound = max(round, 0f)
-                val outFlat = max(below, 0f)
-                val distance =
-                    if (round > 0 && below > 0) hypot(round, below) else max(round, below)
-                if (distance >= depth || distance < -2) continue
-                val sum = outRound + outFlat
-                val ny = when {
-                    sum > 0 -> (outRound * (if (centre > 0) below / centre else 0f) + outFlat) / sum
-                    round > below -> below / centre
-                    else -> 1f
+                // Distance from the dial and the y part of the direction away from it
+                val distance: Float
+                val ny: Float
+                if (below > 0) {
+                    distance = hypot(maxOf(inner - abs(dx), abs(dx) - radius, 0f), below)
+                    ny = below / distance
+                } else {
+                    val outer = centre - radius
+                    val covered = inner - centre
+                    distance = maxOf(outer, covered, below)
+                    ny = when (distance) {
+                        outer -> below / centre
+                        covered -> if (centre > 0) -below / centre else 0f
+                        else -> 1f
+                    }
                 }
+                if (distance >= depth || distance < -2) continue
                 val t = 1 - max(distance, 0f) / depth
                 val grey = (surface - t * t * (OCCLUSION - LIGHT * ny)).toInt().coerceIn(0, 255)
                 pixels[y * w + x] = Color.rgb(grey, grey, grey)
@@ -133,7 +143,7 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         canvas.drawText("♯", px + r * 0.45f, py - r * 0.20f, paint)
 
         // Tapered needle with a soft shadow; paler while there is no signal.
-        // Needle and hub stay inside the window.
+        // The needle stays inside the window, its pivot under the cover.
         canvas.save()
         canvas.clipPath(face)
         val shadow = r * 0.018f
@@ -142,10 +152,6 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         fill(if (live) RED else IDLE_RED)
         drawNeedle(canvas, px, py, r)
 
-        fill(INK)
-        canvas.drawCircle(px, py, r * 0.085f, paint)
-        fill(BRASS)
-        canvas.drawCircle(px, py, r * 0.03f, paint)
         canvas.restore()
 
         if (isShown) postInvalidateOnAnimation()
@@ -228,11 +234,11 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         /** Dial radius and width of the curve, as parts of the view width. */
         const val DIAL_WIDTH = 0.468f
         const val BEND = 0.024f
+        const val COVER = 0.30f
         const val OCCLUSION = 45f
         const val LIGHT = 28f
         val FACE = Retro.FACE
         val INK = Retro.INK
-        val BRASS = Retro.BRASS
         val RED = Color.rgb(190, 30, 20)
         val IDLE_RED = Color.rgb(200, 150, 130)
         val GREEN = Color.rgb(70, 160, 75)
