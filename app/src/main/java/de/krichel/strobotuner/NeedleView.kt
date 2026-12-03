@@ -240,9 +240,9 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         const val DIAL_WIDTH = 0.468f
         const val BEND = 0.024f
         const val COVER = 0.30f
-        const val OCCLUSION = 45f
-        const val LIGHT = 28f
-        const val GLINT = 24f
+        const val OCCLUSION = 31f
+        const val LIGHT = 19f
+        const val GLINT = 15f
         val FACE = Retro.FACE
         val INK = Retro.INK
         val RED = Color.rgb(190, 30, 20)

@@ -60,15 +60,15 @@ object Retro {
         val face = MelamineKey(dp)
         return LayerDrawable(arrayOf<Drawable>(shadow, face)).apply {
             val gap = px(4)
-            val depth = px(4)
+            val depth = px(3)
             setLayerInset(0, gap, gap + depth, gap, gap)
             setLayerInset(1, gap, gap + if (down) depth else 0, gap, gap + if (down) 0 else depth)
         }
     }
 
     private const val CORNER = 7f
-    private const val EDGE = 3.5f
-    private const val DISH = 3.2f
+    private const val EDGE = 3f
+    private const val DISH = 2.3f
     private const val RIM = 4f
 
     /**
@@ -124,10 +124,10 @@ object Retro {
                     val nz = 1 / sqrt(sx * sx + sy * sy + 1)
                     // How far up the mirrored line of sight points.
                     val up = 2 * nz * nz * sy
-                    val window = (up - 0.62f) / 0.28f
+                    val window = (up - 0.5f) / 0.28f
                     val table = (up + 0.7f) / 0.25f
-                    val grey = (12 + 22 * nz + 30 * max(up, 0f) +
-                        88 * exp(-window * window) + 28 * exp(-table * table))
+                    val grey = (12 + 22 * nz + 22 * max(up, 0f) +
+                        62 * exp(-window * window) + 18 * exp(-table * table))
                         .toInt().coerceIn(0, 255)
                     pixels[y * w + x] = Color.argb((cover * 255).toInt(), grey, grey, grey)
                 }
@@ -155,8 +155,8 @@ object Retro {
             paint.shader = LinearGradient(
                 0f, 0f, bounds.width() * 0.9f, bounds.height().toFloat(),
                 intArrayOf(
-                    BACKGROUND, Color.rgb(252, 253, 250), BACKGROUND,
-                    BACKGROUND, Color.rgb(246, 247, 243), Color.rgb(226, 228, 223)
+                    BACKGROUND, Color.rgb(245, 246, 242), BACKGROUND,
+                    BACKGROUND, Color.rgb(242, 243, 239), Color.rgb(231, 233, 228)
                 ),
                 floatArrayOf(0f, 0.17f, 0.34f, 0.60f, 0.70f, 1f),
                 Shader.TileMode.CLAMP
