@@ -20,11 +20,6 @@ class Reading(
     val targetHz: Double,
     /** Deviation in cents, NaN while there is no usable signal. */
     val cents: Double,
-    val phase: DoubleArray,
-    /** Drift of each ring in cycles per second. */
-    val drift: DoubleArray,
-    /** Brightness of each ring, 0..1. */
-    val level: DoubleArray,
 )
 
 /** Platform-independent signal chain; feed it blocks of [hop] samples. */
@@ -70,7 +65,6 @@ class Analyzer(private val sampleRate: Int) {
             drift.fill(0.0)
         }
 
-        val phase = DoubleArray(HARMONICS.size)
         val level = DoubleArray(HARMONICS.size)
         val amplitude = DoubleArray(HARMONICS.size)
         val length = probes[0].windowLength(target, HISTORY)
@@ -79,7 +73,6 @@ class Analyzer(private val sampleRate: Int) {
             if (hz >= sampleRate * 0.45) continue
             val probe = probes[i]
             probe.measure(history, total, hz, length)
-            phase[i] = probe.phase
             if (primed) {
                 var step = probe.phase - lastPhase[i]
                 step -= step.roundToInt()
@@ -91,12 +84,12 @@ class Analyzer(private val sampleRate: Int) {
             level[i] = if (audible) ((db + 70) / 35).coerceIn(0.0, 1.0) else 0.0
         }
         primed = true
-        // A ring without a partial of its own only shows noise or distortion:
-        // keep it dark if it is more than 30 dB below the strongest one.
+        // A partial more than 30 dB below the strongest is only noise or
+        // distortion: do not use it for the fine reading.
         val strongest = amplitude.max()
         for (i in level.indices) if (amplitude[i] < strongest * PARTIAL_FLOOR) level[i] = 0.0
 
-        return Reading(midi, target, deviation(target, level), phase, drift.copyOf(), level)
+        return Reading(midi, target, deviation(target, level))
     }
 
     /** Switches the note only after three matching detections in a row. */

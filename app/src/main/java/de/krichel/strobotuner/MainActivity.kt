@@ -67,7 +67,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         root.addView(deviation)
         root.addView(info)
         root.addView(
-            StrobeView(this) { capture.latest },
+            NeedleView(this) { needleValue() },
             LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)
         )
 
@@ -123,7 +123,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         if (resumed && hasMicrophone()) startCapture()
     }
 
-    /** Refreshes the text about ten times per second; the disc redraws itself. */
+    /** Refreshes the text about ten times per second; the needle redraws itself. */
     override fun doFrame(frameTimeNanos: Long) {
         if (frame++ % 6 == 0) showReading()
         Choreographer.getInstance().postFrameCallback(this)
@@ -148,6 +148,13 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             deviation.text = String.format(Locale.GERMANY, "%+.1f Cent", rounded)
             deviation.setTextColor(if (abs(rounded) <= 1.0) Color.GREEN else Color.WHITE)
         }
+    }
+
+    /** NaN while the tone plays, without signal, or until a new note is measured. */
+    private fun needleValue(): Double {
+        val reading = capture.latest ?: return Double.NaN
+        val locked = settings.locked
+        return if (toneOn || (locked != null && reading.midi != locked)) Double.NaN else reading.cents
     }
 
     private fun update(next: Settings) {

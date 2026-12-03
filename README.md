@@ -1,6 +1,6 @@
 # StroboTuner
 
-Chromatischer Stroboskop-Tuner für Android (ab 8.0), Kotlin ohne Zusatzbibliotheken.
+Chromatisches Stimmgerät mit Retro-Zeiger für Android (ab 8.0), Kotlin ohne Zusatzbibliotheken.
 
 ## APK bauen
 
@@ -17,9 +17,8 @@ private Testversionen, nicht zur Verteilung.
 
 ## Bedienung
 
-- Innerer Ring = Grundton, nach außen 2., 4. und 8. Teilton.
-- Ein Ring leuchtet nur, wenn sein Teilton vorhanden ist (reiner Sinus: nur innen).
-- Dreht im Uhrzeigersinn = zu hoch, gegen den Uhrzeigersinn = zu tief.
+- Zeiger auf 170°-Skala, -50 bis +50 Cent; grüne Zone = ±1 Cent.
+- Ohne Signal liegt der Zeiger blass am linken Anschlag.
 - ◀ ▶ legt die Note fest, *Fest* tippen schaltet zurück auf *Auto*.
 - A −/+ : tippen 1 Hz, lang drücken 0,1 Hz.
 - Historische Stimmungen: Grundlage C, der Kammerton A bleibt exakt.
