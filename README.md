@@ -1,4 +1,4 @@
-# StroboTuner 0.1.0
+# StroboTuner 0.1.1
 
 Chromatischer Stroboskop-Tuner für Android (ab 8.0), Kotlin ohne Zusatzbibliotheken.
 
@@ -11,6 +11,7 @@ Chromatischer Stroboskop-Tuner für Android (ab 8.0), Kotlin ohne Zusatzbiblioth
 ## Bedienung
 
 - Innerer Ring = Grundton, nach außen 2., 4. und 8. Teilton.
+- Ein Ring leuchtet nur, wenn sein Teilton vorhanden ist (reiner Sinus: nur innen).
 - Dreht im Uhrzeigersinn = zu hoch, gegen den Uhrzeigersinn = zu tief.
 - ◀ ▶ legt die Note fest, *Fest* tippen schaltet zurück auf *Auto*.
 - A −/+ : tippen 1 Hz, lang drücken 0,1 Hz.

@@ -72,6 +72,7 @@ class Analyzer(private val sampleRate: Int) {
 
         val phase = DoubleArray(HARMONICS.size)
         val level = DoubleArray(HARMONICS.size)
+        val amplitude = DoubleArray(HARMONICS.size)
         val length = probes[0].windowLength(target, HISTORY)
         for ((i, harmonic) in HARMONICS.withIndex()) {
             val hz = target * harmonic
@@ -85,10 +86,15 @@ class Analyzer(private val sampleRate: Int) {
                 drift[i] += SMOOTHING * (step * sampleRate / hop - drift[i])
             }
             lastPhase[i] = probe.phase
+            amplitude[i] = probe.amplitude
             val db = 20 * log10(probe.amplitude + 1e-9)
             level[i] = if (audible) ((db + 70) / 35).coerceIn(0.0, 1.0) else 0.0
         }
         primed = true
+        // A ring without a partial of its own only shows noise or distortion:
+        // keep it dark if it is more than 30 dB below the strongest one.
+        val strongest = amplitude.max()
+        for (i in level.indices) if (amplitude[i] < strongest * PARTIAL_FLOOR) level[i] = 0.0
 
         return Reading(midi, target, deviation(target, level), phase, drift.copyOf(), level)
     }
@@ -122,5 +128,6 @@ class Analyzer(private val sampleRate: Int) {
         private const val PITCH_WINDOW = 8192
         private const val GATE = 0.002
         private const val SMOOTHING = 0.08
+        private const val PARTIAL_FLOOR = 0.032 // -30 dB
     }
 }

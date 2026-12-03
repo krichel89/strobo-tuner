@@ -46,8 +46,10 @@ class StrobeView(context: Context, private val source: () -> Reading?) : View(co
             val speed = abs(reading?.drift?.get(i) ?: 0.0)
             val sharpness = (1.0 - (speed - 12.0) / 14.0).coerceIn(0.0, 1.0)
             val level = reading?.level?.get(i) ?: 0.0
-            val alpha = (30 + 225 * level * sharpness).toInt()
-            paint.color = Color.argb(alpha, 255, 176, 0)
+            // Any ring with a signal is clearly lit; empty rings stay faint.
+            val lit = if (level > 0) (0.6 + 0.4 * level) * sharpness else 0.0
+            val alpha = (IDLE + (255 - IDLE) * lit).toInt()
+            paint.color = Color.argb(alpha, 255, 196, 0)
             for (s in 0 until segments) {
                 canvas.drawArc(box, rotation + s * pitch - 90f, pitch / 2, false, paint)
             }
@@ -62,6 +64,7 @@ class StrobeView(context: Context, private val source: () -> Reading?) : View(co
     }
 
     private companion object {
-        val DISC = Color.rgb(26, 31, 38)
+        val DISC = Color.rgb(10, 12, 15)
+        const val IDLE = 28
     }
 }

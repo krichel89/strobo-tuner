@@ -56,13 +56,13 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setBackgroundColor(Color.rgb(16, 20, 24))
+            setBackgroundColor(Color.BLACK)
         }
         root.setOnApplyWindowInsetsListener { view, insets -> applyInsets(view, insets) }
 
         note = label(64f)
         deviation = label(24f)
-        info = label(14f).apply { setTextColor(Color.LTGRAY) }
+        info = label(16f)
         root.addView(note)
         root.addView(deviation)
         root.addView(info)
@@ -216,6 +216,12 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private fun button(title: String, action: () -> Unit) = Button(this).apply {
         text = title
         isAllCaps = false
+        setTextColor(Color.WHITE)
+        textSize = 18f
+        // 30 % taller than the 48 dp default
+        val tall = (62 * resources.displayMetrics.density).roundToInt()
+        minHeight = tall
+        minimumHeight = tall
         setOnClickListener { action() }
     }
 
