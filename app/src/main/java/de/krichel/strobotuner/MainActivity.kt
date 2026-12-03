@@ -1,0 +1,243 @@
+package de.krichel.strobotuner
+
+import android.Manifest
+import android.app.Activity
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.view.Choreographer
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.Spinner
+import android.widget.TextView
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+class MainActivity : Activity(), Choreographer.FrameCallback {
+    private lateinit var capture: Capture
+    private val tone = TonePlayer()
+    private var settings = Settings()
+    private var currentMidi = 69
+    private var toneOn = false
+    private var resumed = false
+    private var asked = false
+    private var frame = 0
+
+    private lateinit var note: TextView
+    private lateinit var deviation: TextView
+    private lateinit var info: TextView
+    private lateinit var a4Label: TextView
+    private lateinit var autoButton: Button
+    private lateinit var toneButton: Button
+
+    private val prefs by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        capture = Capture(applicationContext)
+
+        val saved = prefs.getString("temperament", null)
+        settings = Settings(
+            a4 = prefs.getInt("a4_tenths", 4400).coerceIn(3800, 4800) / 10.0,
+            temperament = Temperaments.all.firstOrNull { it.label == saved } ?: Temperaments.all[0],
+        )
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setBackgroundColor(Color.rgb(16, 20, 24))
+        }
+        root.setOnApplyWindowInsetsListener { view, insets -> applyInsets(view, insets) }
+
+        note = label(64f)
+        deviation = label(24f)
+        info = label(14f).apply { setTextColor(Color.LTGRAY) }
+        root.addView(note)
+        root.addView(deviation)
+        root.addView(info)
+        root.addView(
+            StrobeView(this) { capture.latest },
+            LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)
+        )
+
+        autoButton = button("Auto") {
+            update(settings.copy(locked = if (settings.locked == null) currentMidi else null))
+        }
+        root.addView(row(button("◀") { step(-1) }, autoButton, button("▶") { step(1) }))
+
+        a4Label = label(18f)
+        val lower = button("A −") { changeA4(-10) }
+        val raise = button("A +") { changeA4(10) }
+        lower.setOnLongClickListener { changeA4(-1); true }
+        raise.setOnLongClickListener { changeA4(1); true }
+        root.addView(row(lower, a4Label, raise))
+
+        root.addView(temperamentSpinner(), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        toneButton = button("Referenzton ein") { setTone(!toneOn) }
+        root.addView(toneButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        setContentView(root)
+        update(settings)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        if (hasMicrophone()) {
+            startCapture()
+        } else if (!asked) {
+            asked = true
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+        }
+        Choreographer.getInstance().postFrameCallback(this)
+    }
+
+    override fun onPause() {
+        resumed = false
+        Choreographer.getInstance().removeFrameCallback(this)
+        setTone(false)
+        capture.stop()
+        super.onPause()
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        if (resumed && hasMicrophone()) startCapture()
+    }
+
+    /** Refreshes the text about ten times per second; the disc redraws itself. */
+    override fun doFrame(frameTimeNanos: Long) {
+        if (frame++ % 6 == 0) showReading()
+        Choreographer.getInstance().postFrameCallback(this)
+    }
+
+    private fun showReading() {
+        val reading = capture.latest
+        if (!toneOn && reading != null) currentMidi = reading.midi
+        val midi = settings.locked ?: currentMidi
+        val target = settings.temperament.frequency(midi, settings.a4)
+        note.text = "${noteName(midi)}${noteOctave(midi)}"
+        info.text = when {
+            !hasMicrophone() -> "Mikrofonberechtigung fehlt (App-Einstellungen)"
+            else -> String.format(Locale.GERMANY, "Soll %.2f Hz", target)
+        }
+        val value = reading?.cents ?: Double.NaN
+        if (toneOn || value.isNaN() || reading?.midi != midi) {
+            deviation.text = "– Cent"
+            deviation.setTextColor(Color.GRAY)
+        } else {
+            val rounded = (value * 10).roundToInt() / 10.0
+            deviation.text = String.format(Locale.GERMANY, "%+.1f Cent", rounded)
+            deviation.setTextColor(if (abs(rounded) <= 1.0) Color.GREEN else Color.WHITE)
+        }
+    }
+
+    private fun update(next: Settings) {
+        settings = next
+        capture.settings = next
+        currentMidi = next.locked ?: currentMidi
+        tone.frequency = next.temperament.frequency(currentMidi, next.a4)
+        autoButton.text = if (next.locked == null) "Auto" else "Fest"
+        a4Label.text = String.format(Locale.GERMANY, "A4 = %.1f Hz", next.a4)
+        prefs.edit()
+            .putInt("a4_tenths", (next.a4 * 10).roundToInt())
+            .putString("temperament", next.temperament.label)
+            .apply()
+        showReading()
+    }
+
+    private fun step(delta: Int) {
+        val midi = ((settings.locked ?: currentMidi) + delta)
+            .coerceIn(Analyzer.LOWEST, Analyzer.HIGHEST)
+        update(settings.copy(locked = midi))
+    }
+
+    private fun changeA4(tenths: Int) {
+        val next = ((settings.a4 * 10).roundToInt() + tenths).coerceIn(3800, 4800)
+        update(settings.copy(a4 = next / 10.0))
+    }
+
+    /** The microphone pauses while the tone plays, so the app does not hear itself. */
+    private fun setTone(on: Boolean) {
+        if (on == toneOn) return
+        toneOn = on
+        if (on) {
+            capture.stop()
+            tone.frequency = settings.temperament.frequency(settings.locked ?: currentMidi, settings.a4)
+            tone.start()
+        } else {
+            tone.stop()
+            if (resumed && hasMicrophone()) startCapture()
+        }
+        toneButton.text = if (on) "Referenzton aus" else "Referenzton ein"
+    }
+
+    private fun startCapture() {
+        if (!toneOn && !capture.start()) info.text = "Mikrofon nicht verfügbar"
+    }
+
+    private fun hasMicrophone() =
+        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun temperamentSpinner() = Spinner(this).apply {
+        adapter = ArrayAdapter(
+            this@MainActivity,
+            android.R.layout.simple_spinner_dropdown_item,
+            Temperaments.all.map { it.label }
+        )
+        setSelection(Temperaments.all.indexOf(settings.temperament))
+        onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                update(settings.copy(temperament = Temperaments.all[position]))
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+    }
+
+    private fun label(size: Float) = TextView(this).apply {
+        textSize = size
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+    }
+
+    private fun button(title: String, action: () -> Unit) = Button(this).apply {
+        text = title
+        isAllCaps = false
+        setOnClickListener { action() }
+    }
+
+    private fun row(vararg views: View) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+        for (v in views) addView(v, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun applyInsets(view: View, insets: WindowInsets): WindowInsets {
+        val pad = (12 * resources.displayMetrics.density).toInt()
+        if (Build.VERSION.SDK_INT >= 30) {
+            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            view.setPadding(bars.left + pad, bars.top + pad, bars.right + pad, bars.bottom + pad)
+        } else {
+            view.setPadding(
+                insets.systemWindowInsetLeft + pad, insets.systemWindowInsetTop + pad,
+                insets.systemWindowInsetRight + pad, insets.systemWindowInsetBottom + pad
+            )
+        }
+        return insets
+    }
+}
