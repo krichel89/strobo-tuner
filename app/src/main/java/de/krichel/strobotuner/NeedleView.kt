@@ -3,9 +3,11 @@ package de.krichel.strobotuner
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.view.View
 import kotlin.math.cos
 import kotlin.math.min
@@ -22,6 +24,10 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
     private val frame = Path()
     private val face = Path()
     private val cut = Path()
+    private var wall: Shader? = null
+    // Half-round window: [outer] is its radius, [base] its flat lower edge.
+    private var outer = 0f
+    private var base = 0f
 
     // Needle state, in cents; it starts on the left stop.
     private var position = -STOP
@@ -32,24 +38,36 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         contentDescription = "Zeigerinstrument, Abweichung in Cent"
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        outer = min(w * 0.49f, h * 0.96f)
+        base = h / 2f + outer / 2f
+        halfDisc(frame, w / 2f, base, outer, base)
+        halfDisc(face, w / 2f, base, outer * 0.965f, base - outer * 0.03f)
+        // Light from above: the wall of the recess is dark on top, bright below.
+        wall = LinearGradient(
+            0f, base - outer, 0f, base,
+            intArrayOf(WALL_DARK, WALL_MIDDLE, Color.WHITE),
+            floatArrayOf(0f, 0.7f, 1f), Shader.TileMode.CLAMP
+        )
+    }
+
     override fun onDraw(canvas: Canvas) {
         val value = source()
         val live = !value.isNaN()
         move(if (live) value.coerceIn(-STOP, STOP) else -STOP)
 
-        // Half-round window: [outer] is its radius, [base] its flat lower edge.
-        val outer = min(width * 0.49f, height * 0.96f)
         val px = width / 2f
-        val base = height / 2f + outer / 2f
         val r = outer * 0.92f
         val py = base - outer * 0.05f
 
-        halfDisc(frame, px, base, outer, base)
-        fill(BRASS)
+        // The dial lies below the surface of the case: no rim, only depth.
+        fill(Color.WHITE)
+        paint.shader = wall
         canvas.drawPath(frame, paint)
-        halfDisc(face, px, base, outer * 0.97f, base - outer * 0.03f)
+        paint.shader = null
         fill(FACE)
         canvas.drawPath(face, paint)
+        drawInnerShadow(canvas)
 
         // In-tune zone (±1 cent) and the scale arc
         stroke(GREEN, r * 0.10f)
@@ -122,6 +140,18 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         }
     }
 
+    /** Soft shadow that the upper edge of the recess casts onto the dial. */
+    private fun drawInnerShadow(canvas: Canvas) {
+        canvas.save()
+        canvas.clipPath(face)
+        canvas.translate(0f, outer * 0.018f)
+        for (step in 1..SHADOW_STEPS) {
+            stroke(Color.argb(13, 0, 0, 0), outer * 0.014f * step)
+            canvas.drawPath(face, paint)
+        }
+        canvas.restore()
+    }
+
     /** Upper half of a circle around ([px], [cy]), cut off below [bottom]. */
     private fun halfDisc(path: Path, px: Float, cy: Float, radius: Float, bottom: Float) {
         path.rewind()
@@ -174,6 +204,9 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
 
     private companion object {
         const val SPAN = 170f
+        const val SHADOW_STEPS = 8
+        val WALL_DARK = Color.rgb(105, 105, 105)
+        val WALL_MIDDLE = Color.rgb(165, 165, 165)
         const val STOP = 50.0
         const val STIFFNESS = 70.0
         const val DAMPING = 13.0
