@@ -63,7 +63,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setBackgroundColor(Retro.BACKGROUND)
+            background = Retro.enamel()
         }
         root.setOnApplyWindowInsetsListener { view, insets -> applyInsets(view, insets) }
 

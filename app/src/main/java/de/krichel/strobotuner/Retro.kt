@@ -4,9 +4,11 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorFilter
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.Shader
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
@@ -19,13 +21,15 @@ import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.TextView
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
-/** Shared look: white case and dial, black keys, Century lettering. */
+/** Shared look: white enamel case, white dial, black keys, Century lettering. */
 object Retro {
-    val BACKGROUND = Color.WHITE
+    val BACKGROUND = Color.rgb(237, 238, 234)
     val FACE = Color.WHITE
     val INK = Color.rgb(20, 20, 20)
     val KEY = Color.rgb(16, 16, 16)
@@ -53,7 +57,7 @@ object Retro {
             setColor(KEY_SHADOW)
             cornerRadius = CORNER * dp
         }
-        val face = DomedKey(CORNER * dp, BEVEL * dp)
+        val face = MelamineKey(dp)
         return LayerDrawable(arrayOf<Drawable>(shadow, face)).apply {
             val gap = px(4)
             val depth = px(4)
@@ -62,17 +66,16 @@ object Retro {
         }
     }
 
-    private const val CORNER = 12f
-    private const val BEVEL = 14f
-    private const val TOP = 52f
-    private const val FALL = 42f
-    private const val LIGHT = 90f
+    private const val CORNER = 7f
+    private const val EDGE = 3.5f
+    private const val DISH = 3.2f
+    private const val RIM = 4f
 
     /**
-     * Key face that curves down towards all its edges, lit from above: the upper
-     * edge catches the light, the sides and the lower edge turn dark.
+     * Key of glossy black melamine with a tight rounded edge and a shallow dish
+     * in the middle. Its shine is the mirror image of a light from above.
      */
-    private class DomedKey(private val corner: Float, private val bevel: Float) : Drawable() {
+    private class MelamineKey(private val dp: Float) : Drawable() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var image: Bitmap? = null
 
@@ -89,26 +92,43 @@ object Retro {
 
         private fun shade(w: Int, h: Int): Bitmap {
             val pixels = IntArray(w * h)
-            val radius = min(corner, min(w, h) / 2f)
+            val radius = min(CORNER * dp, min(w, h) / 2f)
+            val edge = EDGE * dp
+
+            // Signed distance to the rounded rectangle, negative inside.
+            fun distance(x: Float, y: Float): Float {
+                val qx = abs(x - w / 2f) - (w / 2f - radius)
+                val qy = abs(y - h / 2f) - (h / 2f - radius)
+                return hypot(max(qx, 0f), max(qy, 0f)) + min(max(qx, qy), 0f) - radius
+            }
+
+            // Height of the surface: rounded edge minus the dish.
+            fun height(x: Float, y: Float): Float {
+                val inside = (-distance(x, y)).coerceIn(0f, edge)
+                var z = sqrt(edge * edge - (edge - inside) * (edge - inside)) - edge
+                val u = (x - w / 2f) / (w / 2f - RIM * dp)
+                val v = (y - h / 2f) / (h / 2f - RIM * dp)
+                val s = u * u + v * v
+                if (s < 1) z -= DISH * dp * (1 - s) * (1 - s)
+                return z
+            }
+
             for (y in 0 until h) {
-                val dy = y + 0.5f - h / 2f
-                val qy = abs(dy) - (h / 2f - radius)
                 for (x in 0 until w) {
-                    val qx = abs(x + 0.5f - w / 2f) - (w / 2f - radius)
-                    // Signed distance to the rounded rectangle, negative inside.
-                    val round = hypot(max(qx, 0f), max(qy, 0f))
-                    val distance = round + min(max(qx, qy), 0f) - radius
-                    val cover = (0.5f - distance).coerceIn(0f, 1f)
+                    val px = x + 0.5f
+                    val py = y + 0.5f
+                    val cover = (0.5f - distance(px, py)).coerceIn(0f, 1f)
                     if (cover == 0f) continue
-                    // How much the nearest edge faces upwards, 0..1
-                    val towardsY = when {
-                        qx > 0 && qy > 0 -> qy / round
-                        qy > qx -> 1f
-                        else -> 0f
-                    }
-                    val up = if (dy < 0) towardsY else 0f
-                    val t = (1 + distance / bevel).coerceIn(0f, 1f)
-                    val grey = (TOP + t * t * (LIGHT * up - FALL)).toInt().coerceIn(0, 255)
+                    val sx = height(px + 0.5f, py) - height(px - 0.5f, py)
+                    val sy = height(px, py + 0.5f) - height(px, py - 0.5f)
+                    val nz = 1 / sqrt(sx * sx + sy * sy + 1)
+                    // How far up the mirrored line of sight points.
+                    val up = 2 * nz * nz * sy
+                    val window = (up - 0.62f) / 0.28f
+                    val table = (up + 0.7f) / 0.25f
+                    val grey = (12 + 22 * nz + 30 * max(up, 0f) +
+                        88 * exp(-window * window) + 28 * exp(-table * table))
+                        .toInt().coerceIn(0, 255)
                     pixels[y * w + x] = Color.argb((cover * 255).toInt(), grey, grey, grey)
                 }
             }
@@ -125,6 +145,36 @@ object Retro {
 
         @Deprecated("Deprecated in Java")
         override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    /** White enamel: smooth, with soft reflections running across it. */
+    fun enamel(): Drawable = object : Drawable() {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+
+        override fun onBoundsChange(bounds: Rect) {
+            paint.shader = LinearGradient(
+                0f, 0f, bounds.width() * 0.9f, bounds.height().toFloat(),
+                intArrayOf(
+                    BACKGROUND, Color.rgb(252, 253, 250), BACKGROUND,
+                    BACKGROUND, Color.rgb(246, 247, 243), Color.rgb(226, 228, 223)
+                ),
+                floatArrayOf(0f, 0.17f, 0.34f, 0.60f, 0.70f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+
+        override fun draw(canvas: Canvas) = canvas.drawRect(bounds, paint)
+
+        override fun setAlpha(alpha: Int) {
+            paint.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {
+            paint.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity() = PixelFormat.OPAQUE
     }
 
     /** Text in the instrument's lettering, with figures of equal height and width. */

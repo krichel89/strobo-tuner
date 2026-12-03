@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.view.View
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -60,7 +61,6 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
      */
     private fun shadeBend(w: Int, h: Int, depth: Float): Bitmap {
         val pixels = IntArray(w * h)
-        val surface = Color.red(Retro.BACKGROUND)
         val cx = w / 2f
         val inner = radius * COVER
         for (y in 0 until h) {
@@ -86,8 +86,13 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
                 }
                 if (distance >= depth || distance < -2) continue
                 val t = 1 - max(distance, 0f) / depth
-                val grey = (surface - t * t * (OCCLUSION - LIGHT * ny)).toInt().coerceIn(0, 255)
-                pixels[y * w + x] = Color.rgb(grey, grey, grey)
+                // Shade and glint lie over the enamel, whatever its tone there.
+                val glint = (t - 0.5f) / 0.14f
+                val change = -t * t * (OCCLUSION - LIGHT * ny) +
+                    GLINT * exp(-glint * glint) * (0.35f + 0.65f * maxOf(ny, 0f))
+                pixels[y * w + x] =
+                    if (change < 0) Color.argb(min((-change).toInt(), 255), 0, 0, 0)
+                    else Color.argb(min((change * 14).toInt(), 255), 255, 255, 255)
             }
         }
         return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
@@ -237,6 +242,7 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         const val COVER = 0.30f
         const val OCCLUSION = 45f
         const val LIGHT = 28f
+        const val GLINT = 24f
         val FACE = Retro.FACE
         val INK = Retro.INK
         val RED = Color.rgb(190, 30, 20)
