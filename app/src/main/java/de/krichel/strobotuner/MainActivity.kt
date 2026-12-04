@@ -42,6 +42,8 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
     private lateinit var a4Label: TextView
     private lateinit var autoButton: Button
     private lateinit var toneButton: Button
+    private lateinit var dial: DialView
+    private lateinit var strobeButton: Button
 
     private val prefs by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
 
@@ -76,7 +78,7 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
         // The dial may reach further to the sides than the keys.
         root.clipToPadding = false
         root.addView(
-            NeedleView(this) { needleValue() },
+            DialView(this, { needleValue() }, { strobeReading() }).also { dial = it },
             LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply {
                 val reach = (12 * resources.displayMetrics.density).roundToInt()
                 setMargins(-reach, 0, -reach, 0)
@@ -97,7 +99,11 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
 
         toneButton = button("Referenzton ein") { setTone(!toneOn) }
         root.addView(row(instrumentSpinner(), temperamentSpinner()))
-        root.addView(row(toneButton))
+        strobeButton = button("Stroboskop") { showStrobe(!dial.strobe) }
+        strobeButton.textSize = 16f
+        toneButton.textSize = 16f
+        showStrobe(prefs.getBoolean("strobe", false))
+        root.addView(row(strobeButton, toneButton))
 
         val version = packageManager.getPackageInfo(packageName, 0).versionName
         root.addView(label(12f).apply {
@@ -159,6 +165,19 @@ class MainActivity : Activity(), Choreographer.FrameCallback {
             deviation.text = String.format(Locale.GERMANY, "%+.1f Cent", rounded)
             deviation.setTextColor(if (abs(rounded) <= 1.0) IN_TUNE else Retro.INK)
         }
+    }
+
+    private fun showStrobe(on: Boolean) {
+        dial.strobe = on
+        // The key names the display it switches to.
+        strobeButton.text = if (on) "Zeiger" else "Stroboskop"
+        prefs.edit().putBoolean("strobe", on).apply()
+    }
+
+    private fun strobeReading(): Reading? {
+        val reading = capture.latest ?: return null
+        val locked = settings.locked
+        return if (toneOn || (locked != null && reading.midi != locked)) null else reading
     }
 
     /** NaN while the tone plays, without signal, or until a new note is measured. */

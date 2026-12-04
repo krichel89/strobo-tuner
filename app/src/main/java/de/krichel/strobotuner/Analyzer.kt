@@ -21,6 +21,12 @@ class Reading(
     val targetHz: Double,
     /** Deviation in cents, NaN while there is no usable signal. */
     val cents: Double,
+    /** Strobe rings, one per partial in [HARMONICS]: phase in cycles, */
+    val phase: DoubleArray,
+    /** drift in cycles per second */
+    val drift: DoubleArray,
+    /** and brightness 0..1. */
+    val level: DoubleArray,
 )
 
 /** Platform-independent signal chain; feed it blocks of [hop] samples. */
@@ -68,6 +74,7 @@ class Analyzer(private val sampleRate: Int) {
             drift.fill(0.0)
         }
 
+        val phase = DoubleArray(HARMONICS.size)
         val level = DoubleArray(HARMONICS.size)
         val amplitude = DoubleArray(HARMONICS.size)
         val length = probes[0].windowLength(target, HISTORY)
@@ -76,6 +83,7 @@ class Analyzer(private val sampleRate: Int) {
             if (hz >= sampleRate * 0.45) continue
             val probe = probes[i]
             probe.measure(history, total, hz, length)
+            phase[i] = probe.phase
             if (primed) {
                 var step = probe.phase - lastPhase[i]
                 step -= step.roundToInt()
@@ -88,11 +96,11 @@ class Analyzer(private val sampleRate: Int) {
         }
         primed = true
         // A partial more than 30 dB below the strongest is only noise or
-        // distortion: do not use it for the fine reading.
+        // distortion: keep its ring pale and do not use it for the fine reading.
         val strongest = amplitude.max()
         for (i in level.indices) if (amplitude[i] < strongest * PARTIAL_FLOOR) level[i] = 0.0
 
-        return Reading(midi, target, deviation(target, level))
+        return Reading(midi, target, deviation(target, level), phase, drift.copyOf(), level)
     }
 
     /**

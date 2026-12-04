@@ -17,10 +17,27 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Vintage meter: a needle on a 170 degree scale from -50 to +50 cents.
- * [source] returns the deviation in cents, NaN without a usable signal.
+ * The half-round dial, showing either of two instruments:
+ *
+ * A needle on a 170 degree scale from -50 to +50 cents; [source] returns the
+ * deviation in cents, NaN without a usable signal.
+ *
+ * A strobe of dotted rings, one per partial of [strobeSource], the inner one for
+ * the fundamental. Clockwise = sharp, counter-clockwise = flat, still = in tune.
  */
-class NeedleView(context: Context, private val source: () -> Double) : View(context) {
+class DialView(
+    context: Context,
+    private val source: () -> Double,
+    private val strobeSource: () -> Reading?,
+) : View(context) {
+    var strobe = false
+        set(value) {
+            field = value
+            contentDescription =
+                if (value) "Stroboskopanzeige" else "Zeigerinstrument, Abweichung in Cent"
+            invalidate()
+        }
+
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val box = RectF()
     private val needle = Path()
@@ -37,7 +54,7 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
     private var lastNanos = 0L
 
     init {
-        contentDescription = "Zeigerinstrument, Abweichung in Cent"
+        strobe = false
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -112,6 +129,51 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         fill(FACE)
         canvas.drawPath(face, paint)
 
+        if (strobe) {
+            drawStrobe(canvas, px)
+        } else {
+            drawMeter(canvas, px, py, r, live)
+        }
+
+        if (isShown) postInvalidateOnAnimation()
+    }
+
+    private fun drawStrobe(canvas: Canvas, px: Float) {
+        val reading = strobeSource()
+        canvas.save()
+        canvas.clipPath(face)
+        val inner = radius * (COVER + 0.04f)
+        val width = (radius * 0.92f - inner) / HARMONICS.size
+        for ((i, harmonic) in HARMONICS.withIndex()) {
+            val ring = inner + width * (i + 0.5f)
+            val count = DOTS * harmonic
+            val pitch = 360.0 / count
+            // Dots never touch their neighbours, on the ring or across rings.
+            val size = min(width * 0.40f, (2 * Math.PI * ring / count).toFloat() * 0.32f)
+            // Beyond about half a dot spacing per frame the pattern would seem to
+            // run backwards, so fade it out like a real strobe blurs.
+            val speed = abs(reading?.drift?.get(i) ?: 0.0)
+            val sharpness = (1.0 - (speed - 12.0) / 14.0).coerceIn(0.0, 1.0)
+            val level = reading?.level?.get(i) ?: 0.0
+            val lit = if (level > 0) (0.65 + 0.35 * level) * sharpness else 0.0
+            fill(Color.argb((IDLE_DOT + (255 - IDLE_DOT) * lit).toInt(), 20, 20, 20))
+            val turn = (reading?.phase?.get(i) ?: 0.0) * pitch
+            for (dot in 0 until count) {
+                val a = Math.toRadians(turn + dot * pitch)
+                val x = px + (ring * sin(a)).toFloat()
+                val y = base - (ring * cos(a)).toFloat()
+                if (y - size < base) canvas.drawCircle(x, y, size, paint)
+            }
+        }
+        // Fixed index mark at twelve o'clock
+        stroke(INK, radius * 0.014f)
+        paint.strokeCap = Paint.Cap.ROUND
+        canvas.drawLine(px, base - radius * 0.985f, px, base - radius * 0.935f, paint)
+        paint.strokeCap = Paint.Cap.BUTT
+        canvas.restore()
+    }
+
+    private fun drawMeter(canvas: Canvas, px: Float, py: Float, r: Float, live: Boolean) {
         // In-tune zone (±1 cent) and the scale arc
         stroke(GREEN, r * 0.10f)
         arc(px, py, r * 0.91f)
@@ -158,8 +220,6 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
         drawNeedle(canvas, px, py, r)
 
         canvas.restore()
-
-        if (isShown) postInvalidateOnAnimation()
     }
 
     /** Damped spring, so the needle swings like a moving-coil instrument. */
@@ -231,6 +291,9 @@ class NeedleView(context: Context, private val source: () -> Double) : View(cont
 
     private companion object {
         const val SPAN = 170f
+        /** Dots per full turn on the ring of the fundamental. */
+        const val DOTS = 8
+        const val IDLE_DOT = 30
         const val STOP = 50.0
         const val STIFFNESS = 70.0
         const val DAMPING = 13.0

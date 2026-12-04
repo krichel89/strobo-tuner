@@ -28,6 +28,7 @@ private Testversionen, nicht zur Verteilung.
 - Historische Stimmungen: Grundlage C, der Kammerton A bleibt exakt.
 - Instrumente: Chromatisch, Gitarre, Bass, Violine, Viola, Cello, Ukulele. Bei Instrumenten zielt die Automatik auf die nächste Leersaite, ◀ ▶ wechseln die Saite.
 - Sprunghafte Fehlmessungen werden erst angezeigt, wenn sie sich bestätigen (Obertonsprünge nach 0,4 s, sonst nach 0,2 s).
+- Anzeige wahlweise als Zeiger oder als Stroboskop aus Punktringen (Taste „Stroboskop“ bzw. „Zeiger“).
 - Während des Referenztons ist das Mikrofon aus.
 
 ## Grenzen
