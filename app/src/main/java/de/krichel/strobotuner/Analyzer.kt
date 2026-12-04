@@ -36,6 +36,7 @@ class Analyzer(private val sampleRate: Int) {
     private var midi = 69
     private var candidate = -1
     private var candidateCount = 0
+    private val gate = PitchGate()
     private var detectedHz = 0.0
     private var lastTarget = 0.0
     private val lastPhase = DoubleArray(HARMONICS.size)
@@ -54,8 +55,9 @@ class Analyzer(private val sampleRate: Int) {
 
         if (blocks++ % 5 == 0) {
             history.copyInto(pitchInput, 0, HISTORY - PITCH_WINDOW, HISTORY)
-            detectedHz = if (audible) detector.detect(pitchInput) else 0.0
-            if (detectedHz > 0) follow(settings)
+            val jumped = gate.accept(if (audible) detector.detect(pitchInput) else 0.0)
+            detectedHz = gate.hz
+            if (detectedHz > 0) follow(settings, jumped)
         }
         midi = settings.locked ?: settings.instrument.snap(midi)
 
@@ -93,14 +95,17 @@ class Analyzer(private val sampleRate: Int) {
         return Reading(midi, target, deviation(target, level))
     }
 
-    /** Switches the note only after three matching detections in a row. */
-    private fun follow(settings: Settings) {
+    /**
+     * A confirmed jump switches the note at once; a pitch drifting towards the
+     * neighbouring note only after three matching detections in a row.
+     */
+    private fun follow(settings: Settings, jumped: Boolean) {
         val found = settings.instrument.nearest(detectedHz, settings.temperament, settings.a4)
         if (found == candidate) candidateCount++ else {
             candidate = found
             candidateCount = 1
         }
-        if (candidateCount >= 3 && found in LOWEST..HIGHEST) midi = found
+        if ((jumped || candidateCount >= 3) && found in LOWEST..HIGHEST) midi = found
     }
 
     /** Coarse value from YIN when far off, fine value from phase drift when close. */

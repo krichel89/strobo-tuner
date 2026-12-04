@@ -27,6 +27,7 @@ private Testversionen, nicht zur Verteilung.
 - A −/+ : tippen 1 Hz, lang drücken 0,1 Hz.
 - Historische Stimmungen: Grundlage C, der Kammerton A bleibt exakt.
 - Instrumente: Chromatisch, Gitarre, Bass, Violine, Viola, Cello, Ukulele. Bei Instrumenten zielt die Automatik auf die nächste Leersaite, ◀ ▶ wechseln die Saite.
+- Sprunghafte Fehlmessungen werden erst angezeigt, wenn sie sich bestätigen (Obertonsprünge nach 0,4 s, sonst nach 0,2 s).
 - Während des Referenztons ist das Mikrofon aus.
 
 ## Grenzen
