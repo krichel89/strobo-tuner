@@ -22,7 +22,7 @@ import kotlin.math.sin
  * A needle on a 170 degree scale from -50 to +50 cents; [source] returns the
  * deviation in cents, NaN without a usable signal.
  *
- * A strobe of dotted rings, one per partial of [strobeSource], the inner one for
+ * A strobe of striped discs, one per partial of [strobeSource], the inner one for
  * the fundamental. Clockwise = sharp, counter-clockwise = flat, still = in tune.
  */
 class DialView(
@@ -138,39 +138,57 @@ class DialView(
         if (isShown) postInvalidateOnAnimation()
     }
 
+    /** The discs lie one around the other; the fundamental's is the widest. */
     private fun drawStrobe(canvas: Canvas, px: Float) {
         val reading = strobeSource()
         canvas.save()
         canvas.clipPath(face)
-        val inner = radius * (COVER + 0.04f)
-        val width = (radius * 0.92f - inner) / HARMONICS.size
+        var edge = radius * (COVER + 0.025f)
+        val unit = (radius * 0.925f - edge) / DISC_WIDTHS.sum()
         for ((i, harmonic) in HARMONICS.withIndex()) {
-            val ring = inner + width * (i + 0.5f)
-            val count = DOTS * harmonic
-            val pitch = 360.0 / count
-            // Dots never touch their neighbours, on the ring or across rings.
-            val size = min(width * 0.40f, (2 * Math.PI * ring / count).toFloat() * 0.32f)
-            // Beyond about half a dot spacing per frame the pattern would seem to
-            // run backwards, so fade it out like a real strobe blurs.
+            val width = unit * DISC_WIDTHS[i]
+            val ring = edge + width / 2
+            val segments = SEGMENTS * harmonic
+            val pitch = 360f / segments
+            // Beyond about half a segment per frame the pattern would seem to run
+            // backwards, so fade it out like a real strobe blurs.
             val speed = abs(reading?.drift?.get(i) ?: 0.0)
             val sharpness = (1.0 - (speed - 12.0) / 14.0).coerceIn(0.0, 1.0)
             val level = reading?.level?.get(i) ?: 0.0
             val lit = if (level > 0) (0.65 + 0.35 * level) * sharpness else 0.0
-            fill(Color.argb((IDLE_DOT + (255 - IDLE_DOT) * lit).toInt(), 20, 20, 20))
-            val turn = (reading?.phase?.get(i) ?: 0.0) * pitch
-            for (dot in 0 until count) {
-                val a = Math.toRadians(turn + dot * pitch)
-                val x = px + (ring * sin(a)).toFloat()
-                val y = base - (ring * cos(a)).toFloat()
-                if (y - size < base) canvas.drawCircle(x, y, size, paint)
+            // The inner disc is printed deepest.
+            val full = if (i == 0) 255 else OUTER_INK
+            val turn = ((reading?.phase?.get(i) ?: 0.0) * pitch).toFloat()
+
+            stroke(Color.argb((IDLE_STRIPE + (full - IDLE_STRIPE) * lit).toInt(), 20, 20, 20),
+                width - radius * 0.022f)
+            arc(px, base, ring)
+            for (n in 0 until segments) {
+                canvas.drawArc(box, turn + n * pitch - 90f, pitch / 2, false, paint)
             }
+            edge += width
+            groove(canvas, px, edge)
         }
+        groove(canvas, px, radius * (COVER + 0.025f))
+
         // Fixed index mark at twelve o'clock
         stroke(INK, radius * 0.014f)
         paint.strokeCap = Paint.Cap.ROUND
         canvas.drawLine(px, base - radius * 0.985f, px, base - radius * 0.935f, paint)
         paint.strokeCap = Paint.Cap.BUTT
         canvas.restore()
+    }
+
+    /** The gap between two discs: a soft shadow with a bright lip outside it. */
+    private fun groove(canvas: Canvas, px: Float, at: Float) {
+        stroke(Color.argb(35, 0, 0, 0), radius * 0.016f)
+        arc(px, base, at)
+        canvas.drawArc(box, 180f, 180f, false, paint)
+        stroke(Color.argb(110, 0, 0, 0), radius * 0.004f)
+        canvas.drawArc(box, 180f, 180f, false, paint)
+        stroke(Color.WHITE, radius * 0.004f)
+        arc(px, base, at + radius * 0.006f)
+        canvas.drawArc(box, 180f, 180f, false, paint)
     }
 
     private fun drawMeter(canvas: Canvas, px: Float, py: Float, r: Float, live: Boolean) {
@@ -291,9 +309,12 @@ class DialView(
 
     private companion object {
         const val SPAN = 170f
-        /** Dots per full turn on the ring of the fundamental. */
-        const val DOTS = 8
-        const val IDLE_DOT = 30
+        /** Stripes per full turn on the disc of the fundamental. */
+        const val SEGMENTS = 8
+        const val IDLE_STRIPE = 28
+        const val OUTER_INK = 215
+        /** Relative widths of the discs, inner first. */
+        val DISC_WIDTHS = floatArrayOf(2.0f, 1.1f, 0.95f, 0.85f)
         const val STOP = 50.0
         const val STIFFNESS = 70.0
         const val DAMPING = 13.0
